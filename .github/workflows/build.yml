@@ -1,0 +1,72 @@
+# Tests everything on each push. Pushing a tag such as v3.0 also publishes the Windows installer.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Watch app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Test and build
+        working-directory: watch
+        run: sh gradlew testDebugUnitTest assembleDebug --no-daemon
+
+  laptop:
+    name: Laptop app
+    runs-on: windows-latest
+    permissions:
+      contents: write # to publish the installer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Test
+        working-directory: laptop
+        shell: bash
+        run: |
+          python -m unittest
+          python -c "import actions; print(actions.status())"
+      - name: Build the app
+        working-directory: laptop
+        shell: bash
+        run: |
+          python -m pip install pyinstaller
+          python -m PyInstaller --noconfirm --windowed --name VoiceRemote --icon icon.ico --add-data "icon.ico;." app.py
+      - name: Check that the built app starts and answers
+        working-directory: laptop
+        run: |
+          Start-Process dist\VoiceRemote\VoiceRemote.exe -ArgumentList "--background"
+          Start-Sleep 15
+          python -c "import server, security; assert server.ask_running_copy('stop', security.load_code()), 'The app did not answer'"
+      - name: Build the installer
+        run: |
+          choco install innosetup -y --no-progress
+          $compiler = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -Last 1
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0" }
+          & $compiler.FullName "/DVersion=$version" installer\VoiceRemote.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VoiceRemote-Setup
+          path: dist/VoiceRemote-Setup.exe
+          if-no-files-found: error
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/VoiceRemote-Setup.exe --generate-notes --title "Voice Remote $env:GITHUB_REF_NAME"
