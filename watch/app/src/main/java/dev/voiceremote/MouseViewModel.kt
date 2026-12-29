@@ -13,7 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class MouseViewModel(app: Application) : AndroidViewModel(app) {
+class MouseViewModel(app: Application) : AndroidViewModel(app), Pad {
     private class Message(val kind: String, val value: Any)
 
     private val prefs = app.getSharedPreferences("remote", Context.MODE_PRIVATE)
@@ -21,10 +21,10 @@ class MouseViewModel(app: Application) : AndroidViewModel(app) {
     private val address = prefs.getString("address", null)
     private val laptop = Laptop(app)
 
-    /** Shown in the middle of the touchpad. Empty once it's working. */
-    var status by mutableStateOf("Connecting…")
+    override var status by mutableStateOf("Connecting…")
         private set
-    var dragging by mutableStateOf(false)
+    override val canDrag = true
+    override var dragging by mutableStateOf(false)
         private set
 
     /** True from asking the laptop to hold its button until it confirms letting go. */
@@ -81,25 +81,28 @@ class MouseViewModel(app: Application) : AndroidViewModel(app) {
         delay(12) // about 80 times a second is plenty
     }
 
-    /** Fast swipes move further than slow ones, so you can be both quick and precise. */
-    fun move(x: Float, y: Float, distance: Float) {
-        val boost = (1.2f + distance * 0.08f).coerceAtMost(4f)
-        dx += x * boost
-        dy += y * boost
+    override fun move(x: Float, y: Float, distance: Float) {
+        dx += x * boost(distance)
+        dy += y * boost(distance)
         moved.trySend(Unit)
     }
 
-    fun turn(pixels: Float) {
+    override fun turn(pixels: Float) {
         wheel -= pixels * 2f
         moved.trySend(Unit)
     }
 
-    fun click(kind: String) {
+    override fun click() = click("left")
+    override fun longClick() = click("right")
+    override fun enter() = press("press enter")
+    override fun delete() = press("backspace")
+
+    private fun click(kind: String) {
         if (dragging) return toggleDrag() // a tap drops what you're dragging
         queue(Message("click", kind))
     }
 
-    fun toggleDrag() {
+    override fun toggleDrag() {
         dragging = !dragging
         if (dragging) held = true
         queue(Message("hold", dragging))
@@ -114,11 +117,11 @@ class MouseViewModel(app: Application) : AndroidViewModel(app) {
      * Holding delete removes a whole word at a time. Waits for the laptop between words,
      * so that it stops as soon as you let go.
      */
-    fun deleteWord() {
+    override fun deleteMore() {
         if (waiting == 0) press("delete word")
     }
 
-    fun type(text: String) {
+    override fun type(text: String) {
         queue(Message("type", text))
     }
 

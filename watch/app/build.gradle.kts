@@ -12,8 +12,8 @@ android {
         applicationId = "dev.voiceremote"
         minSdk = 30 // Wear OS 3
         targetSdk = 34
-        versionCode = 3
-        versionName = "3.0"
+        versionCode = 5
+        versionName = "3.2"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -36,5 +36,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
 }

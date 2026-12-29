@@ -1,20 +1,14 @@
 package dev.voiceremote
 
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
-import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -33,38 +27,18 @@ class LaptopStatus(json: JSONObject) {
 
 /** Finds the laptop on the Wi-Fi and sends it commands. */
 class Laptop(context: Context) {
-    private val manager = context.getSystemService(ConnectivityManager::class.java)
-    @Volatile private var wifi = CompletableDeferred<Network>()
-
     /** Where the laptop was last found. */
     @Volatile private var host: String? = null
     @Volatile private var pointer: DatagramSocket? = null
 
-    private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            if (!wifi.complete(network)) wifi = CompletableDeferred(network)
-        }
-        override fun onLost(network: Network) {
-            wifi = CompletableDeferred()
-            host = null
-            pointer?.close()
-            pointer = null
-        }
-    }
-
-    init {
-        // Watches turn Wi-Fi off while the phone is connected. Asking for it turns it back on.
-        manager.requestNetwork(
-            NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build(),
-            callback,
-        )
+    private val wifi = Wifi(context) {
+        host = null
+        pointer?.close()
+        pointer = null
     }
 
     fun close() {
-        manager.unregisterNetworkCallback(callback)
+        wifi.close()
         pointer?.close()
     }
 
@@ -73,8 +47,7 @@ class Laptop(context: Context) {
      * [address] is what you typed, or null to search for the laptop.
      */
     suspend fun send(kind: String, value: Any, key: String, address: String?): String = withContext(Dispatchers.IO) {
-        val network = withTimeoutOrNull(20_000) { wifi.await() }
-            ?: throw RemoteException("The watch isn't on Wi-Fi. Connect it to the same Wi-Fi as the laptop.")
+        val network = wifi.network()
         val target = address ?: host ?: find(network)
             ?: throw RemoteException("Can't find the laptop. Is Voice Remote running on it, on the same Wi-Fi?")
         try {
@@ -121,12 +94,12 @@ class Laptop(context: Context) {
      */
     suspend fun point(dx: Int, dy: Int, wheel: Int, key: String, address: String?) = withContext(Dispatchers.IO) {
         val target = address ?: host ?: return@withContext
-        if (!wifi.isCompleted) return@withContext
+        if (!wifi.isReady) return@withContext
         val message = JSONObject().put("dx", dx).put("dy", dy).put("wheel", wheel).put("time", now())
         val data = "VR2".toByteArray() + Sealer.seal(key, Sealer.WATCH, message.toString().toByteArray())
         try {
             val socket = pointer ?: DatagramSocket().also {
-                wifi.await().bindSocket(it)
+                wifi.network().bindSocket(it)
                 pointer = it
             }
             // The address is all digits, so this doesn't look anything up.
@@ -146,9 +119,7 @@ class Laptop(context: Context) {
             socket.broadcast = true
             socket.soTimeout = 700
             val hello = "voice-remote?".toByteArray()
-            val targets = manager.getLinkProperties(network)?.linkAddresses.orEmpty()
-                .mapNotNull { broadcastAddress(it.address, it.prefixLength) } +
-                InetAddress.getByName("255.255.255.255")
+            val targets = wifi.broadcast(network)
             repeat(4) {
                 for (target in targets) runCatching { socket.send(DatagramPacket(hello, hello.size, target, PORT)) }
                 val packet = DatagramPacket(ByteArray(100), 100)
@@ -165,14 +136,6 @@ class Laptop(context: Context) {
         }
     } catch (e: IOException) {
         null
-    }
-
-    /** For example 192.168.0.3 with prefix 24 gives 192.168.0.255. */
-    private fun broadcastAddress(address: InetAddress, prefix: Int): InetAddress? {
-        if (address !is Inet4Address || prefix !in 1..30) return null
-        val bytes = address.address
-        for (bit in prefix until 32) bytes[bit / 8] = (bytes[bit / 8].toInt() or (0x80 shr (bit % 8))).toByte()
-        return InetAddress.getByAddress(bytes)
     }
 
     private companion object {

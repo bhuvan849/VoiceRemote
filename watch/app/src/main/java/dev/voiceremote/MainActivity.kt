@@ -81,7 +81,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Remote(model: RemoteViewModel, speakNow: Boolean) {
-    val speak = rememberSpeech(model::send)
+    val context = LocalContext.current
+    val speak = rememberSpeech { text ->
+        if (TvCommands.isForTv(text) && TvViewModel.isPaired(context)) {
+            context.startActivity(Intent(context, TvActivity::class.java).putExtra(TvActivity.EXTRA_SAY, text))
+        } else {
+            model.send(text)
+        }
+    }
     val typeCode = rememberTyping("10-digit pairing code", model::pair)
     val typeAddress = rememberTyping("Laptop address", model::useAddress)
     val paired = model.key != null
@@ -113,6 +120,8 @@ private fun Pairing(model: RemoteViewModel, typeCode: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Action("Enter code", main = true, enabled = !model.busy, onClick = typeCode)
+        val context = LocalContext.current
+        Action("TV remote") { context.startActivity(Intent(context, TvActivity::class.java)) }
     }
 }
 
@@ -155,6 +164,9 @@ private fun Home(model: RemoteViewModel, speak: () -> Unit, typeCode: () -> Unit
                     style = MaterialTheme.typography.caption1,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                 )
+            }
+            item {
+                Action("TV remote") { context.startActivity(Intent(context, TvActivity::class.java)) }
             }
             items(CONTROLS) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -238,11 +250,11 @@ fun Round(
 }
 
 @Composable
-private fun Heading(text: String) =
+fun Heading(text: String) =
     Text(text, style = MaterialTheme.typography.caption2, color = MaterialTheme.colors.onSurfaceVariant)
 
 @Composable
-private fun Action(text: String, main: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun Action(text: String, main: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Chip(
         onClick = onClick,
         enabled = enabled,
@@ -254,7 +266,7 @@ private fun Action(text: String, main: Boolean = false, enabled: Boolean = true,
 
 /** Goes straight to listening. If the watch has no speech screen, uses the normal input screen. */
 @Composable
-private fun rememberSpeech(onText: (String) -> Unit): () -> Unit {
+fun rememberSpeech(onText: (String) -> Unit): () -> Unit {
     val typing = rememberTyping("Command", onText)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()

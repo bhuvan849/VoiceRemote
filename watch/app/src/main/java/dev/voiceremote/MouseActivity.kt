@@ -63,7 +63,7 @@ class MouseActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Touchpad(model: MouseViewModel, onClose: () -> Unit) {
+fun Touchpad(model: Pad, onClose: () -> Unit) {
     val type = rememberTyping("Text to type", model::type)
     val haptics = LocalHapticFeedback.current
     val focus = remember { FocusRequester() }
@@ -99,7 +99,7 @@ private fun Touchpad(model: MouseViewModel, onClose: () -> Unit) {
                         }
                         if (travelled <= viewConfiguration.touchSlop / 2) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            model.click(if (time - down.uptimeMillis < 450) "left" else "right")
+                            if (time - down.uptimeMillis < 450) model.click() else model.longClick()
                         }
                     }
                 },
@@ -114,17 +114,17 @@ private fun Touchpad(model: MouseViewModel, onClose: () -> Unit) {
         }
         Small("Close", Modifier.align(Alignment.TopCenter).padding(top = 6.dp), onClick = onClose)
         KeyButton("↵", "Enter", Modifier.align(Alignment.CenterStart).padding(start = 4.dp), onPress = {
-            model.press("press enter")
+            model.enter()
         })
         KeyButton("⌫", "Delete", Modifier.align(Alignment.CenterEnd).padding(end = 4.dp), onPress = {
-            model.press("backspace")
-        }, onHold = model::deleteWord)
+            model.delete()
+        }, onHold = model::deleteMore)
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
         ) {
             Small("Type", onClick = type)
-            Small("Drag", highlighted = model.dragging, onClick = model::toggleDrag)
+            if (model.canDrag) Small("Drag", highlighted = model.dragging, onClick = model::toggleDrag)
         }
     }
 }

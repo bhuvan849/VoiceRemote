@@ -43,6 +43,17 @@
             android:exported="false"
             android:taskAffinity="" />
 
+        <activity
+            android:name=".TvActivity"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <activity
+            android:name=".TvMouseActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Mouse" />
+
         <service
             android:name=".SpeakTile"
             android:description="@string/tile_description"

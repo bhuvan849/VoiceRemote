@@ -21,6 +21,7 @@ Control a Windows laptop from a Wear OS watch, by voice and touchpad, directly o
 - **Routines:** "study mode" can open your notes, start music and set the volume
 - **One-tap tile:** swipe from the watch face and start talking
 - **Presentations:** big next and back buttons, with a timer that buzzes before time is up
+- **LG TV remote:** arrows, volume, apps, inputs and voice, straight from the watch with no laptop
 - **Timers:** "pause in 30 minutes", "sleep in 1 hour"
 - **Laptop battery** and quick buttons on your wrist
 - **Finds the laptop by itself:** no address to type on most networks
@@ -62,6 +63,22 @@ Tap **Mouse** in the watch app. The whole screen becomes a touchpad.
 | **Type** | Types where the cursor is |
 | **⌫** tap / hold | Deletes a letter / word after word |
 | **↵** | Presses Enter |
+
+## 📺 LG TV remote
+
+Works with LG smart TVs (webOS) on the same Wi-Fi. The laptop doesn't need to be on.
+
+1. Turn on the TV, tap **TV remote** on the watch, then **Connect**.
+2. Press **Accept** on the TV with its own remote. You do this once.
+
+Then use the buttons, or say "open Netflix", "volume 15" or "HDMI 2". From the main microphone, add "on TV":
+"open YouTube on TV", "turn off the TV".
+
+Tap **Mouse** to move the TV's own pointer: slide to move, tap to click, press and hold for Back, and turn the
+crown to scroll.
+
+Older TVs may need **LG Connect Apps** turned on in their network settings. To turn the TV on from the watch, allow
+turning on over Wi-Fi in the TV's settings. This doesn't work on every model.
 
 ## ⚙️ How it works
 
@@ -149,6 +166,7 @@ Run the laptop tests with `python -m unittest` inside `laptop`.
 
 ## 🗺️ Ideas for later
 
+- [ ] Samsung and Roku TVs
 - [ ] Watch app on Google Play
 - [ ] Buzz the watch when a download finishes
 - [ ] Lock the laptop when you walk away
