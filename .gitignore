@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+# Your secret. Never upload it.
+pairing_code.txt
+
+# Android
+.gradle/
+.kotlin/
+build/
+.idea/
+local.properties
+*.iml
+*.jks
+*.keystore

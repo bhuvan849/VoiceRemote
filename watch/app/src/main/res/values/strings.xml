@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Voice Remote</string>
+    <string name="tile_label">Speak to PC</string>
+    <string name="tile_description">Give your laptop a voice command</string>
+    <string name="tile_button">Speak</string>
+</resources>
