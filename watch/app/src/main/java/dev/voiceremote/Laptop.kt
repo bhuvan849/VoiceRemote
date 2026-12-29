@@ -18,15 +18,27 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.URL
-import java.util.UUID
 
 /** A problem whose message can be shown to the user as it is. */
 class RemoteException(message: String) : IOException(message)
+
+/** What the laptop says about itself. [battery] is -1 if it doesn't have one. */
+class LaptopStatus(json: JSONObject) {
+    val name: String = json.optString("name")
+    val battery = json.optInt("battery", -1)
+    val charging = json.optBoolean("charging")
+    val window: String = json.optString("window")
+    val routines = json.optJSONArray("routines")?.let { list -> List(list.length()) { list.getString(it) } }.orEmpty()
+}
 
 /** Finds the laptop on the Wi-Fi and sends it commands. */
 class Laptop(context: Context) {
     private val manager = context.getSystemService(ConnectivityManager::class.java)
     @Volatile private var wifi = CompletableDeferred<Network>()
+
+    /** Where the laptop was last found. */
+    @Volatile private var host: String? = null
+    @Volatile private var pointer: DatagramSocket? = null
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -34,6 +46,9 @@ class Laptop(context: Context) {
         }
         override fun onLost(network: Network) {
             wifi = CompletableDeferred()
+            host = null
+            pointer?.close()
+            pointer = null
         }
     }
 
@@ -48,51 +63,81 @@ class Laptop(context: Context) {
         )
     }
 
-    fun close() = manager.unregisterNetworkCallback(callback)
+    fun close() {
+        manager.unregisterNetworkCallback(callback)
+        pointer?.close()
+    }
 
-    /** Sends [text] and returns the laptop's answer. [address] is null to search for it. */
-    suspend fun send(text: String, key: String, address: String?): Answer = withContext(Dispatchers.IO) {
+    /**
+     * Sends one message and returns the laptop's answer.
+     * [address] is what you typed, or null to search for the laptop.
+     */
+    suspend fun send(kind: String, value: Any, key: String, address: String?): String = withContext(Dispatchers.IO) {
         val network = withTimeoutOrNull(20_000) { wifi.await() }
             ?: throw RemoteException("The watch isn't on Wi-Fi. Connect it to the same Wi-Fi as the laptop.")
-        val host = address ?: find(network)
-            ?: throw RemoteException("Can't find the laptop. Is server.py running, on the same Wi-Fi?")
+        val target = address ?: host ?: find(network)
+            ?: throw RemoteException("Can't find the laptop. Is Voice Remote running on it, on the same Wi-Fi?")
         try {
-            post(network, host, text, key)
+            post(network, target, kind, value, key).also { host = target }
         } catch (e: RemoteException) {
             throw e
         } catch (e: IOException) {
-            throw RemoteException("No answer from $host. Check that server.py is running.")
+            host = null // search again next time
+            throw RemoteException("No answer from the laptop. Check that Voice Remote is running on it.")
         }
     }
 
-    class Answer(val message: String, val host: String)
-
-    private fun post(network: Network, host: String, text: String, key: String): Answer {
-        val body = JSONObject()
-            .put("text", text)
-            .put("time", System.currentTimeMillis() / 1000.0)
-            .put("nonce", UUID.randomUUID().toString())
-            .toString().toByteArray()
-        val connection = network.openConnection(URL("http://$host:$PORT/command")) as HttpURLConnection
+    private fun post(network: Network, target: String, kind: String, value: Any, key: String): String {
+        val message = JSONObject().put("kind", kind).put("value", value).put("time", now())
+        val sealed = Sealer.seal(key, Sealer.WATCH, message.toString().toByteArray())
+        val connection = network.openConnection(URL("http://$target:$PORT/v2")) as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 4_000
             connection.readTimeout = 6_000
             connection.doOutput = true
-            connection.setRequestProperty("X-Signature", Signer.sign(key, body))
-            connection.outputStream.use { it.write(body) }
-            val ok = connection.responseCode == 200
-            val stream = (if (ok) connection.inputStream else connection.errorStream)
-                ?: throw RemoteException("The laptop sent an empty answer.")
-            val reply = stream.use { it.readBytes() }.decodeToString()
-            val message = runCatching { JSONObject(reply).getString("message") }.getOrDefault("Unexpected answer")
-            // The laptop answered, but refused or didn't understand.
-            if (!ok) throw RemoteException(message)
-            return Answer(message, host)
+            connection.outputStream.use { it.write(sealed) }
+            if (connection.responseCode != 200) {
+                val reply = connection.errorStream?.use { it.readBytes() }?.decodeToString().orEmpty()
+                throw RemoteException(
+                    runCatching { JSONObject(reply).getString("message") }
+                        .getOrDefault("Update Voice Remote on the laptop")
+                )
+            }
+            val answer = Sealer.unseal(key, Sealer.LAPTOP, connection.inputStream.use { it.readBytes() })
+                ?.let { JSONObject(it.decodeToString()) }
+            if (answer == null || answer.getString("to") != sealed.copyOf(Sealer.NONCE).toHex()) {
+                throw RemoteException("That answer didn't come from your laptop.")
+            }
+            return answer.get("message").toString()
         } finally {
             connection.disconnect()
         }
     }
+
+    /**
+     * Moves the pointer. Uses UDP, which is quicker because nothing waits for a reply.
+     * Losing one now and then doesn't matter. Call [send] once first, so the laptop is known.
+     */
+    suspend fun point(dx: Int, dy: Int, wheel: Int, key: String, address: String?) = withContext(Dispatchers.IO) {
+        val target = address ?: host ?: return@withContext
+        if (!wifi.isCompleted) return@withContext
+        val message = JSONObject().put("dx", dx).put("dy", dy).put("wheel", wheel).put("time", now())
+        val data = "VR2".toByteArray() + Sealer.seal(key, Sealer.WATCH, message.toString().toByteArray())
+        try {
+            val socket = pointer ?: DatagramSocket().also {
+                wifi.await().bindSocket(it)
+                pointer = it
+            }
+            // The address is all digits, so this doesn't look anything up.
+            socket.send(DatagramPacket(data, data.size, InetAddress.getByName(target), PORT))
+        } catch (e: IOException) {
+            pointer?.close()
+            pointer = null // make a new one next time
+        }
+    }
+
+    private fun now() = System.currentTimeMillis() / 1000.0
 
     /** Shouts "voice-remote?" to everything on the Wi-Fi and returns whoever answers. */
     private fun find(network: Network): String? = try {

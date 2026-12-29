@@ -2,6 +2,12 @@
 __pycache__/
 # Your secret. Never upload it.
 pairing_code.txt
+# Your own sites, folders and routines
+my_commands.json
+
+# Built apps
+dist/
+*.spec
 
 # Android
 .gradle/

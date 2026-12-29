@@ -7,7 +7,10 @@
     <!-- Lets the app switch the watch's Wi-Fi on while it is open -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
-    <!-- Commands go to the laptop as plain http, but each one is signed (see Signer.kt). -->
+    <!-- Buzzes near the end of a presentation -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Commands go to the laptop as plain http, but each one is encrypted and signed (see Sealer.kt). -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -28,6 +31,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".MouseActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Mouse" />
+
+        <activity
+            android:name=".SlidesActivity"
+            android:exported="false"
+            android:taskAffinity="" />
 
         <service
             android:name=".SpeakTile"

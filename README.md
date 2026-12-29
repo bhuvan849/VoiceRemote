@@ -4,11 +4,12 @@
 
 **Say it to your watch. Your laptop does it.**
 
-Control a Windows laptop by voice from a Wear OS watch, directly over your own Wi-Fi.
+Control a Windows laptop from a Wear OS watch, by voice and touchpad, directly over your own Wi-Fi.
 
 ![Wear OS 3+](https://img.shields.io/badge/Wear%20OS-3%2B-4285F4?logo=wearos&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)
-![Python](https://img.shields.io/badge/Python-no%20packages%20needed-3776AB?logo=python&logoColor=white)
+![Build](https://github.com/bhuvan849/VoiceRemote/actions/workflows/build.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 ![Windows](https://img.shields.io/badge/Laptop-Windows-0078D4)
 
 </div>
@@ -16,8 +17,12 @@ Control a Windows laptop by voice from a Wear OS watch, directly over your own W
 ## ✨ Features
 
 - **Voice first:** tap Speak and say "open YouTube" or "volume 30"
+- **Touchpad:** move the pointer, click, drag, scroll with the crown and type
+- **Routines:** "study mode" can open your notes, start music and set the volume
 - **One-tap tile:** swipe from the watch face and start talking
-- **Quick buttons:** play/pause, volume, next slide and lock
+- **Presentations:** big next and back buttons, with a timer that buzzes before time is up
+- **Timers:** "pause in 30 minutes", "sleep in 1 hour"
+- **Laptop battery** and quick buttons on your wrist
 - **Finds the laptop by itself:** no address to type on most networks
 - **Free:** no account, no ads and no paid services
 
@@ -26,20 +31,44 @@ Control a Windows laptop by voice from a Wear OS watch, directly over your own W
 | Say | What happens |
 |---|---|
 | "Open YouTube" (or Google, Gmail, GitHub, WhatsApp, Instagram, Maps) | Opens the site |
-| "Open calculator" (or notepad, paint, file explorer) | Opens the app |
+| "Open Chrome", "open Spotify" (any app in the Start menu) | Opens the app |
+| "Type hello, I'll be late" | Types it where the cursor is |
+| "Click", "right click", "double click", "scroll down" | Uses the mouse |
 | "Search for cricket score" | Searches Google |
 | "Search YouTube for lofi music" | Searches YouTube |
 | "Pause", "next", "previous", "mute" | Controls whatever is playing |
 | "Volume up", "volume down", "volume 30" | Changes the volume |
 | "Next slide", "previous slide" | Moves through a presentation |
-| "Lock my PC" | Locks Windows |
+| "New tab", "close tab", "go back", "refresh" | Controls the browser |
+| "Backspace", "delete 3 words", "delete line", "clear text" | Deletes text |
+| "Copy", "paste", "undo", "press enter" | Presses the keys |
+| "Switch window", "show desktop", "screenshot" | Controls Windows |
+| "Lock my PC", "sleep" | Locks Windows, or puts it to sleep |
+| "Shut down", "restart" | Waits a minute first, so you can say "cancel" |
+| "Pause in 30 minutes", "sleep in 1 hour" | Does it later. "Cancel" stops all timers |
+| "Where is my laptop?" | Plays a loud sound |
+
+## 🖱️ Touchpad
+
+Tap **Mouse** in the watch app. The whole screen becomes a touchpad.
+
+| On the watch | On the laptop |
+|---|---|
+| Slide | Moves the pointer |
+| Tap, or tap twice | Click, or double-click |
+| Press and hold, then let go | Right-click |
+| Turn the crown | Scroll |
+| **Drag**, slide, then tap | Drags something and drops it |
+| **Type** | Types where the cursor is |
+| **⌫** tap / hold | Deletes a letter / word after word |
+| **↵** | Presses Enter |
 
 ## ⚙️ How it works
 
 ```mermaid
 flowchart LR
-    A["🎙️ You speak"] --> B["⌚ Watch turns it into text and signs it"]
-    B -- "Wi-Fi" --> C["💻 Laptop checks the signature"]
+    A["🎙️ You speak"] --> B["⌚ Watch turns it into text and encrypts it"]
+    B -- "Wi-Fi" --> C["💻 Laptop checks it came from your watch"]
     C --> D{"On the list?"}
     D -- "Yes" --> E["Does it"]
     D -- "No" --> F["Ignores it"]
@@ -47,53 +76,63 @@ flowchart LR
 
 ## 🚀 Get started
 
-You need a Windows laptop with [Python 3](https://www.python.org/downloads/), a watch with Wear OS 3 or later,
-and [Android Studio](https://developer.android.com/studio). Both devices must be on the same Wi-Fi.
+You need a Windows 10 or 11 laptop and a watch with Wear OS 3 or later, on the same Wi-Fi.
 
-**1. Start the laptop program**
+**1. Install the laptop app**
 
-```powershell
-cd laptop
-python server.py
-```
+Download **VoiceRemote-Setup.exe** from [Releases](../../releases/latest) and run it. There's nothing else to install.
 
-If Windows asks, allow it on **private networks**. Keep the window open.
+- Windows may say it doesn't recognise the app, because it isn't signed by a paid certificate. If you downloaded it
+  from this page, choose **More info > Run anyway**.
+- When the firewall asks, allow it on **private networks**.
+- Tick **Start when I sign in to Windows** so that it's always ready.
 
 **2. Install the watch app**
 
-Open the `watch` folder in Android Studio, select your watch and press **Run**.
+For now this needs [Android Studio](https://developer.android.com/studio): open the `watch` folder, select your watch
+and press **Run**.
 
 **3. Pair them (once)**
 
-On the watch, tap **Enter code** and type the 10-digit code the laptop shows. Then tap **Speak**.
+On the watch, tap **Enter code** and type the 10-digit code from the laptop window. Then tap the microphone.
 
 <details>
 <summary><b>The watch can't find the laptop?</b></summary>
 
-- Check that `server.py` is still running and both devices are on the same Wi-Fi.
+- Check that Voice Remote is running on the laptop and both devices are on the same Wi-Fi.
 - Set your Wi-Fi to **Private network** in Windows Settings.
-- Scroll down in the watch app, tap **Type laptop address**, and enter the address `server.py` shows.
+- Scroll down in the watch app, tap **Type laptop address**, and enter the address shown in the laptop window.
 
 </details>
 
 ## ➕ Add your own command
 
-To open another site, add one line to `SITES` in [`laptop/commands.py`](laptop/commands.py):
+In the laptop window, press **Edit my commands**, change the list and save. There's no need to restart.
 
-```python
-"wikipedia": "https://www.wikipedia.org",
+```json
+{
+  "sites": { "wikipedia": "https://www.wikipedia.org" },
+  "folders": { "downloads": "~/Downloads" },
+  "routines": {
+    "study mode": ["open notepad", "search YouTube for lofi music", "volume 20"]
+  }
+}
 ```
 
-Restart `server.py` and say "open Wikipedia".
+Say "open Wikipedia", "open downloads" or "study mode". A routine can use anything you could say,
+and also appears as a button on the watch.
 
 ## 🔒 Security
 
-- The laptop only does what is on its fixed list. Spoken words are never run as a program.
-- Every command is signed with a key made from the pairing code, and the code is never sent.
-- Old commands can't be recorded and sent again.
-- Commands are signed but **not encrypted**, so someone on the same Wi-Fi could read them.
-  Don't search for anything private.
-- To change the pairing code, run `python server.py --new-code`, then enter the new one on the watch.
+- Everything is encrypted and signed with a key made from the pairing code. The code itself is never sent.
+- Old messages can't be recorded and sent again.
+- Spoken words are never run as a program. They only pick from a list of commands.
+- The touchpad and typing give **full control of the laptop**, so treat the pairing code like a password,
+  and use a screen lock on your watch.
+- The encryption is built from standard parts (HMAC-SHA256 and PBKDF2) but hasn't been reviewed by an expert.
+  Don't use it to type passwords.
+- It can't control the Windows lock screen or programs running as administrator. Windows blocks that.
+- To change the pairing code, press **New code** in the laptop window, then enter it on the watch.
 
 Turning speech into text is done by the watch's own speech service, which may use the internet.
 
@@ -101,13 +140,17 @@ Turning speech into text is done by the watch's own speech service, which may us
 
 | Folder | What's inside |
 |---|---|
-| [`laptop`](laptop) | The Python program that listens and carries out commands |
+| [`laptop`](laptop) | The Windows app, in Python. Run it from source with `python app.py` |
 | [`watch`](watch) | The Wear OS app, in Kotlin with Compose |
+| [`installer`](installer) | Makes the Windows installer |
+| [`.github`](.github/workflows) | Tests and builds everything on each push |
 
 Run the laptop tests with `python -m unittest` inside `laptop`.
 
 ## 🗺️ Ideas for later
 
-- [ ] Encrypt commands
-- [ ] Start the laptop program with Windows
+- [ ] Watch app on Google Play
+- [ ] Buzz the watch when a download finishes
+- [ ] Lock the laptop when you walk away
+- [ ] Move the pointer by tilting your wrist
 - [ ] Mac and Linux support

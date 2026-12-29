@@ -8,13 +8,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
 
 class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("remote", Context.MODE_PRIVATE)
     private val laptop = Laptop(app)
-    private var found: String? = null
 
     /** Made from the pairing code. Null until the watch is paired. */
     var key by mutableStateOf(prefs.getString("key", null))
@@ -24,8 +27,37 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var busy by mutableStateOf(false)
         private set
-    var status by mutableStateOf("Tap Speak")
+    var status by mutableStateOf("")
         private set
+
+    /** Null until the laptop has answered. */
+    var info by mutableStateOf<LaptopStatus?>(null)
+        private set
+    private var watching: Job? = null
+
+    /** Keeps the battery and connection up to date while the app is on screen. */
+    fun startWatching() {
+        watching?.cancel()
+        watching = viewModelScope.launch {
+            while (true) {
+                val key = key
+                if (key != null) {
+                    info = try {
+                        LaptopStatus(JSONObject(laptop.send("status", "", key, address)))
+                    } catch (e: RemoteException) {
+                        null
+                    } catch (e: JSONException) {
+                        null // an older version on the laptop
+                    }
+                }
+                delay(if (info == null) 5_000 else 20_000)
+            }
+        }
+    }
+
+    fun stopWatching() {
+        watching?.cancel()
+    }
 
     fun send(text: String) {
         val key = key ?: return
@@ -34,11 +66,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         status = text
         viewModelScope.launch {
             status = try {
-                val answer = laptop.send(text, key, address ?: found)
-                found = answer.host // so the next command doesn't need to search
-                answer.message
+                laptop.send("say", text, key, address)
             } catch (e: RemoteException) {
-                found = null
                 e.message.orEmpty()
             } finally {
                 busy = false
@@ -54,11 +83,12 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
         busy = true
         viewModelScope.launch {
-            val made = withContext(Dispatchers.Default) { Signer.makeKey(code) }
+            val made = withContext(Dispatchers.Default) { Sealer.makeKey(code) }
             prefs.edit().putString("key", made).apply()
             key = made
-            status = "Code saved. Tap Speak."
+            status = "Paired"
             busy = false
+            startWatching()
         }
     }
 
