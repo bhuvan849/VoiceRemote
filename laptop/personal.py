@@ -11,6 +11,7 @@ FILE = data_file("my_commands.json")
 
 START = {
     "sites": {"wikipedia": "https://www.wikipedia.org"},
+    "searches": {"myntra": "https://www.myntra.com/{}"},
     "folders": {"downloads": "~/Downloads", "documents": "~/Documents"},
     "routines": {
         "study mode": ["open notepad", "search YouTube for lofi music", "volume 20"],
@@ -28,7 +29,7 @@ class Personal:
     def __init__(self, file=FILE):
         self.file = file
         self.changed = None
-        self.sites, self.folders, self.routines, self.apps = {}, {}, {}, {}
+        self.sites, self.searches, self.folders, self.routines, self.apps = {}, {}, {}, {}, {}
         if not file.exists():
             file.write_text(json.dumps(START, indent=2), encoding="utf-8")
         self.refresh()
@@ -43,12 +44,14 @@ class Personal:
             data = json.loads(self.file.read_text(encoding="utf-8-sig"))
             sites = {tidy(k): v for k, v in data.get("sites", {}).items()
                      if v.startswith(("https://", "http://"))}
+            searches = {tidy(k): v for k, v in data.get("searches", {}).items()
+                        if v.startswith(("https://", "http://")) and "{}" in v}
             folders = {tidy(k): str(Path(v).expanduser()) for k, v in data.get("folders", {}).items()}
             routines = {tidy(k): [str(step) for step in v] for k, v in data.get("routines", {}).items()}
         except (OSError, ValueError, AttributeError, TypeError) as error:
             print("Couldn't read my_commands.json, so it was left as before:", error)
             return
-        self.sites, self.folders, self.routines = sites, folders, routines
+        self.sites, self.searches, self.folders, self.routines = sites, searches, folders, routines
 
     def load_apps(self):
         """Asks Windows for the apps in the Start menu. Takes a few seconds, so runs on the side."""

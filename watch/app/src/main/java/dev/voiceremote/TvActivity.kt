@@ -98,10 +98,14 @@ private fun TvRemote(model: TvViewModel, speak: () -> Unit, type: () -> Unit) {
                 Text(
                     model.status,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = 4,
                     style = MaterialTheme.typography.caption2,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                 )
+            }
+            if (model.pending != null) {
+                item { Action("Type it now", main = true, onClick = model::typePending) }
+                item { Action("Cancel", onClick = model::cancelPending) }
             }
             item {
                 Three {

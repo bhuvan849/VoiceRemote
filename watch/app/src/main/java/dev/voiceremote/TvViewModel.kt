@@ -2,6 +2,7 @@ package dev.voiceremote
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,6 +35,11 @@ class TvViewModel(app: Application) : AndroidViewModel(app), Pad {
         private set
     var inputs by mutableStateOf<List<TvItem>>(emptyList())
         private set
+
+    /** Words waiting to be typed when the TV's keyboard opens. */
+    var pending by mutableStateOf<String?>(null)
+        private set
+    private var keyboardOpen = false
 
     override val canDrag = false
     override val dragging = false
@@ -122,6 +128,15 @@ class TvViewModel(app: Application) : AndroidViewModel(app), Pad {
     }
 
     private suspend fun loadDetails(tv: LgTv) {
+        // The TV tells us whenever its own keyboard opens or closes.
+        keyboardOpen = false
+        tv.follow("com.webos.service.ime/registerRemoteKeyboard") { news ->
+            val open = news.optJSONObject("currentWidget")?.optBoolean("focus") ?: return@follow
+            viewModelScope.launch {
+                keyboardOpen = open
+                if (open && pending != null) typePending()
+            }
+        }
         // Each of these is a bonus, so one that fails is simply left out.
         optional {
             apps = items(tv.ask("com.webos.applicationManager/listLaunchPoints"), "launchPoints", "id", "title")
@@ -160,7 +175,7 @@ class TvViewModel(app: Application) : AndroidViewModel(app), Pad {
         viewModelScope.launch {
             val early = TvCommands.find(text, apps, inputs)
             if (early == TvAction.On) return@launch perform(early)
-            if (tv?.isOpen != true) connect().join()
+            connect().join() // also waits for the list of apps
             if (!ready) return@launch
             val action = TvCommands.find(text, apps, inputs)
             if (action == null) status = "I don't know \"$text\"" else perform(action)
@@ -191,6 +206,7 @@ class TvViewModel(app: Application) : AndroidViewModel(app), Pad {
                     status = "Opening ${action.app.title}"
                     tv.ask("system.launcher/launch", JSONObject().put("id", action.app.id))
                 }
+                is TvAction.Search -> search(tv, action)
                 is TvAction.Input -> {
                     status = action.input.title
                     tv.ask("tv/switchInput", JSONObject().put("inputId", action.input.id))
@@ -211,6 +227,53 @@ class TvViewModel(app: Application) : AndroidViewModel(app), Pad {
         } catch (e: JSONException) {
             status = "Unexpected answer from the TV."
         }
+    }
+
+    private suspend fun search(tv: LgTv, action: TvAction.Search) {
+        val app = action.app
+        if (app == null && keyboardOpen) {
+            enterText(tv, action.words)
+            return
+        }
+        if (app != null) {
+            val launch = JSONObject().put("id", app.id)
+            if ("youtube" in app.id) {
+                // YouTube may open its results straight away. If it doesn't, it just opens normally.
+                val link = "https://www.youtube.com/tv#/search?q=" + Uri.encode(action.words)
+                launch.put("params", JSONObject().put("contentTarget", link))
+            }
+            tv.ask("system.launcher/launch", launch)
+        }
+        pending = action.words
+        status = "Select the search box${if (app != null) " in ${app.title}" else ""} and I'll type \"${action.words}\""
+    }
+
+    /** Types the waiting words. Also works as "try anyway" if the TV didn't say its keyboard was open. */
+    fun typePending() {
+        val words = pending ?: return
+        pending = null
+        viewModelScope.launch {
+            delay(400) // the box needs a moment before it accepts text
+            oneAtATime.withLock {
+                try {
+                    tv?.takeIf { it.isOpen }?.let { enterText(it, words) }
+                } catch (e: RemoteException) {
+                    status = e.message.orEmpty()
+                }
+            }
+        }
+    }
+
+    fun cancelPending() {
+        pending = null
+        status = ""
+    }
+
+    private suspend fun enterText(tv: LgTv, words: String) {
+        tv.ask("com.webos.service.ime/insertText", JSONObject().put("text", words).put("replace", 0))
+        delay(300)
+        tv.ask("com.webos.service.ime/sendEnterKey")
+        status = "Typed \"$words\""
     }
 
     private suspend fun turnOn() {
@@ -239,6 +302,7 @@ class TvViewModel(app: Application) : AndroidViewModel(app), Pad {
         ready = false
         apps = emptyList()
         inputs = emptyList()
+        pending = null
         status = "Forgotten"
     }
 

@@ -35,8 +35,10 @@ Control a Windows laptop from a Wear OS watch, by voice and touchpad, directly o
 | "Open Chrome", "open Spotify" (any app in the Start menu) | Opens the app |
 | "Type hello, I'll be late" | Types it where the cursor is |
 | "Click", "right click", "double click", "scroll down" | Uses the mouse |
-| "Search for cricket score" | Searches Google |
-| "Search YouTube for lofi music" | Searches YouTube |
+| "Search Harry Potter on Hotstar" (or YouTube, Netflix, Prime Video, Spotify, Amazon, Flipkart, Wikipedia, GitHub, Gmail, Maps) | Opens that site's results |
+| "Search for Harry Potter" | Searches the site you're looking at, or Google |
+| "Google cricket score" | Always searches Google |
+| "Find invoice on this page" | Finds words on the page or in the document |
 | "Pause", "next", "previous", "mute" | Controls whatever is playing |
 | "Volume up", "volume down", "volume 30" | Changes the volume |
 | "Next slide", "previous slide" | Moves through a presentation |
@@ -76,6 +78,10 @@ Then use the buttons, or say "open Netflix", "volume 15" or "HDMI 2". From the m
 
 Tap **Mouse** to move the TV's own pointer: slide to move, tap to click, press and hold for Back, and turn the
 crown to scroll.
+
+Say "search Harry Potter on Hotstar" to open the app. Select its search box, and the watch types the words for you.
+This works in apps that use LG's own keyboard. Some apps, such as Netflix, have their own keyboard and don't accept
+text from outside.
 
 Older TVs may need **LG Connect Apps** turned on in their network settings. To turn the TV on from the watch, allow
 turning on over Wi-Fi in the TV's settings. This doesn't work on every model.
@@ -129,6 +135,7 @@ In the laptop window, press **Edit my commands**, change the list and save. Ther
 ```json
 {
   "sites": { "wikipedia": "https://www.wikipedia.org" },
+  "searches": { "myntra": "https://www.myntra.com/{}" },
   "folders": { "downloads": "~/Downloads" },
   "routines": {
     "study mode": ["open notepad", "search YouTube for lofi music", "volume 20"]

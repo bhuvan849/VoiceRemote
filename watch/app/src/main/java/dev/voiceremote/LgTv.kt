@@ -54,6 +54,7 @@ class LgTv private constructor(private val network: Network, private val host: S
     private val opened = CompletableDeferred<Unit>()
     private val registered = CompletableDeferred<String>()
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<JSONObject>>()
+    private val following = ConcurrentHashMap<String, (JSONObject) -> Unit>()
     private val number = AtomicInteger()
     private lateinit var main: WebSocket
     @Volatile private var buttons: WebSocket? = null
@@ -97,6 +98,14 @@ class LgTv private constructor(private val network: Network, private val host: S
         } finally {
             waiting.remove(id)
         }
+    }
+
+    /** Calls [onNews] now and whenever this changes. It runs on another thread. */
+    fun follow(what: String, onNews: (JSONObject) -> Unit) {
+        val id = "vr_${number.incrementAndGet()}"
+        following[id] = onNews
+        main.send(JSONObject().put("type", "subscribe").put("id", id).put("uri", "ssap://$what")
+            .put("payload", JSONObject()).toString())
     }
 
     /** Presses a button, as if on LG's own remote. */
@@ -161,7 +170,10 @@ class LgTv private constructor(private val network: Network, private val host: S
                 id == REGISTER -> if (payload.optString("pairingType") == "PROMPT") onAsk()
                 type == "error" ->
                     waiting[id]?.completeExceptionally(RemoteException("The TV can't do that: ${message.optString("error")}"))
-                else -> waiting[id]?.complete(payload)
+                else -> {
+                    waiting[id]?.complete(payload)
+                    following[id]?.invoke(payload)
+                }
             }
         }
 

@@ -65,6 +65,9 @@ class Laptop:
             self.log(f"Heard \"{text}\": not a known command")
             return f"I don't know \"{text[:60]}\""
         action, detail, reply = found
+        if action == "search":  # search the site that's open now
+            site = commands.site_in_window(actions.status()["window"], self.mine)
+            action, detail, reply = commands.find(f"search {detail} on {site}", self.mine)
         # Dictated words can be private, so they aren't shown.
         self.log("Heard dictation" if action == "type" else f"Heard \"{text}\": {reply}")
         if action == "routine":

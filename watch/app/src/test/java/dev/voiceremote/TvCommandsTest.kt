@@ -10,9 +10,10 @@ class TvCommandsTest {
     private val youtube = TvItem("youtube.leanback.v4", "YouTube")
     private val music = TvItem("ytmusic", "YouTube Music")
     private val prime = TvItem("amazon", "Prime Video")
+    private val hotstar = TvItem("hotstar", "JioHotstar")
     private val hdmi = TvItem("HDMI_2", "HDMI 2")
 
-    private fun find(text: String) = TvCommands.find(text, listOf(music, youtube, prime), listOf(hdmi))
+    private fun find(text: String) = TvCommands.find(text, listOf(music, youtube, prime, hotstar), listOf(hdmi))
 
     @Test fun understands() {
         assertEquals(TvAction.Open(youtube), find("Open YouTube on TV"))
@@ -25,6 +26,14 @@ class TvCommandsTest {
         assertEquals(TvAction.Off, find("Turn off the TV"))
         assertEquals(TvAction.On, find("switch the TV on"))
         assertEquals(TvAction.Type("Stranger Things!"), find("type Stranger Things!"))
+    }
+
+    @Test fun searches() {
+        assertEquals(TvAction.Search("harry potter", hotstar), find("Search Harry Potter on Hotstar"))
+        assertEquals(TvAction.Search("harry potter", hotstar), find("search Hotstar for Harry Potter on TV"))
+        assertEquals(TvAction.Search("lofi music", youtube), find("play lofi music on YouTube"))
+        assertEquals(TvAction.Search("harry potter", null), find("search for Harry Potter"))
+        assertEquals(TvAction.Search("life in space", null), find("search for life in space"))
     }
 
     @Test fun ignoresTheRest() {

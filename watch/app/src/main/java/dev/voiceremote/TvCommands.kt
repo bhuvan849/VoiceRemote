@@ -10,6 +10,8 @@ sealed interface TvAction {
     data class Volume(val level: Int) : TvAction
     data class Open(val app: TvItem) : TvAction
     data class Input(val input: TvItem) : TvAction
+    /** [app] is null to search in whatever is open now. */
+    data class Search(val words: String, val app: TvItem?) : TvAction
     data class Type(val text: String) : TvAction
     data object Click : TvAction
     data object Enter : TvAction
@@ -65,6 +67,7 @@ object TvCommands {
             val level = it.groupValues[1].toInt()
             return if (level <= 100) TvAction.Volume(level) else null
         }
+        search(words, apps)?.let { return it }
         val name = Regex("""(?:open|start|launch|switch to|go to|watch) (.+)""").matchEntire(words)
             ?.groupValues?.get(1) ?: words
         // "HDMI one" and "HDMI 1" should both work.
@@ -72,6 +75,21 @@ object TvCommands {
         match(number, inputs)?.let { return TvAction.Input(it) }
         match(name, apps)?.let { return TvAction.Open(it) }
         return null
+    }
+
+    private fun search(words: String, apps: List<TvItem>): TvAction? {
+        // "search harry potter on hotstar"
+        Regex("""(?:search|find|play|look) (?:for )?(.+) (?:on|in) (.+)""").matchEntire(words)?.let {
+            val (what, name) = it.destructured
+            match(name, apps)?.let { app -> return TvAction.Search(what, app) }
+        }
+        // "search hotstar for harry potter"
+        Regex("""search (.+?) for (.+)""").matchEntire(words)?.let {
+            val (name, what) = it.destructured
+            match(name, apps)?.let { app -> return TvAction.Search(what, app) }
+        }
+        return Regex("""(?:search|find) (?:for )?(.+)""").matchEntire(words)
+            ?.let { TvAction.Search(it.groupValues[1], null) }
     }
 
     /** Prefers an exact name, then the shortest that contains all the words, ignoring spaces. */

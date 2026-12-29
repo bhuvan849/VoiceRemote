@@ -18,6 +18,22 @@ SITES = {
     "maps": "https://www.google.com/maps",
 }
 
+# Each site's own search page. {} is replaced by the words. Add yours in my_commands.json.
+SEARCHES = {
+    "youtube": "https://www.youtube.com/results?search_query={}",
+    "hotstar": "https://www.hotstar.com/in/explore?search_query={}",
+    "netflix": "https://www.netflix.com/search?q={}",
+    "prime video": "https://www.primevideo.com/search/?phrase={}",
+    "spotify": "https://open.spotify.com/search/{}",
+    "amazon": "https://www.amazon.in/s?k={}",
+    "flipkart": "https://www.flipkart.com/search?q={}",
+    "wikipedia": "https://en.wikipedia.org/w/index.php?search={}",
+    "github": "https://github.com/search?q={}",
+    "gmail": "https://mail.google.com/mail/u/0/#search/{}",
+    "maps": "https://www.google.com/maps/search/{}",
+    "google": "https://www.google.com/search?q={}",
+}
+
 APPS = {
     "calculator": "calc.exe",
     "notepad": "notepad.exe",
@@ -139,17 +155,56 @@ def find(text, personal=None):
         key = "ctrl+backspace" if (match[2] or "").startswith("word") else "backspace"
         return "keys", ", ".join([key] * int(match[1])), "Deleted"
 
-    match = re.fullmatch(r"search youtube (?:for )?(.+)", words)
-    if match:
-        return "search youtube", match[1], f"YouTube: {match[1]}"
-    match = re.fullmatch(r"(?:search|google) (?:for )?(.+)", words)
-    if match:
-        return "search google", match[1], f"Searching: {match[1]}"
+    search = _search(words.replace("you tube", "youtube").replace("git hub", "github"), personal)
+    if search:
+        return search
 
     match = re.fullmatch(r"(?:open|start|launch) (.+)", words)
     if match:
         return _open(match[1].replace("you tube", "youtube").replace("git hub", "github"), personal)
     return None
+
+
+def _search(words, personal):
+    sites = {**SEARCHES, **(personal.searches if personal else {})}
+
+    def on(site, what):
+        site = {"prime": "prime video", "jiohotstar": "hotstar", "jio hotstar": "hotstar"}.get(site, site)
+        return ("search site", (sites[site], what), f"{site.capitalize()}: {what}") if site in sites else None
+
+    match = re.fullmatch(r"google (?:for )?(.+)", words)
+    if match:
+        return on("google", match[1])
+    match = re.fullmatch(r"find (.+?)(?: (?:here|on this page|in this page))?", words)
+    if match:
+        return "find here", match[1], f"Finding: {match[1]}"
+    # "search harry potter on hotstar"
+    match = re.fullmatch(r"(?:search|play|look) (?:for )?(.+) (?:on|in) (.+)", words)
+    found = match and on(match[2], match[1])
+    if found:
+        return found
+    # "search hotstar for harry potter"
+    match = re.fullmatch(r"search (.+?) for (.+)", words)
+    found = match and on(match[1], match[2])
+    if found:
+        return found
+    # "search youtube lofi music"
+    for site in sites:
+        if words.startswith(f"search {site} "):
+            return on(site, words[len(site) + 8:])
+    # Just "search for harry potter": server.py picks the site you're looking at.
+    match = re.fullmatch(r"search (?:for )?(.+)", words)
+    return ("search", match[1], f"Searching: {match[1]}") if match else None
+
+
+def site_in_window(title, personal=None):
+    """The site a window is showing, going by its title. Google if it's none we can search."""
+    sites = {**SEARCHES, **(personal.searches if personal else {})}
+    title = tidy(title)
+    # The site's name is normally near the end, as in "Harry Potter - JioHotstar - Google Chrome".
+    title = re.sub(r"(google chrome|microsoft edge|mozilla firefox|brave|opera)( \w+)?$", "", title)
+    places = {site: title.rfind(site) for site in sites if site in title}
+    return max(places, key=places.get) if places else "google"
 
 
 def _open(name, personal):

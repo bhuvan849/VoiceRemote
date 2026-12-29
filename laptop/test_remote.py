@@ -34,8 +34,13 @@ class Commands(unittest.TestCase):
             ("Set the volume to 45%", "volume", 45),
             ("Lock my PC", "lock", None),
             ("next slide", "keys", "right"),
-            ("search for cricket score", "search google", "cricket score"),
-            ("search YouTube for lofi music", "search youtube", "lofi music"),
+            ("search for cricket score", "search", "cricket score"),
+            ("google cricket score", "search site", (commands.SEARCHES["google"], "cricket score")),
+            ("search YouTube for lofi music", "search site", (commands.SEARCHES["youtube"], "lofi music")),
+            ("Search Harry Potter on Hotstar.", "search site", (commands.SEARCHES["hotstar"], "harry potter")),
+            ("play despacito on Spotify", "search site", (commands.SEARCHES["spotify"], "despacito")),
+            ("search for life in space", "search", "life in space"),
+            ("find invoice on this page", "find here", "invoice"),
             ("Type Hello, I'll be late!", "type", "Hello, I'll be late!"),
             ("double click", "click", "double"),
             ("backspace", "keys", "backspace"),
@@ -45,7 +50,7 @@ class Commands(unittest.TestCase):
             ("pause in 30 minutes", "later", (1800, "pause")),
             ("Sleep in half an hour.", "later", (1800, "sleep")),
             ("shut down my laptop in 2 hours", "later", (7200, "shut down laptop")),
-            ("search for events in 2 hours", "search google", "events in 2 hours"),
+            ("search for events in 2 hours", "search", "events in 2 hours"),
             ("Where is my laptop?", "ring", None),
             ("cancel", "cancel", None),
             ("Take a screenshot", "keys", "win+printscreen"),
@@ -55,6 +60,16 @@ class Commands(unittest.TestCase):
     def test_unknown(self):
         for text in ["", "open cmd", "open C:\\Windows", "volume 300", "delete everything", "shutdown /s", "type ", "dance in 5 minutes", "pause in 99 hours"]:
             self.assertIsNone(commands.find(text), text)
+
+    def test_site_in_window(self):
+        for title, site in [
+            ("Harry Potter - JioHotstar - Google Chrome", "hotstar"),
+            ("(3) Google Maps tips - YouTube - Brave", "youtube"),
+            ("Inbox (4) - me@x.com - Gmail - Google Chrome", "gmail"),
+            ("New Tab - Google Chrome", "google"),
+            ("Notepad", "google"),
+        ]:
+            self.assertEqual(commands.site_in_window(title), site, title)
 
     def test_every_key_exists(self):
         for phrase, (action, detail, _) in commands.PHRASES.items():
@@ -74,7 +89,10 @@ class PersonalCommands(unittest.TestCase):
 
     def test_own_entries(self):
         mine = make_personal({"sites": {"College": "https://c.edu", "bad": "file:///c:/x.exe"},
-                              "folders": {"notes": "~/Notes"}})
+                              "folders": {"notes": "~/Notes"},
+                              "searches": {"Myntra": "https://m.com/{}", "broken": "https://b.com"}})
+        self.assertEqual(commands.find("search shoes on myntra", mine)[1], ("https://m.com/{}", "shoes"))
+        self.assertEqual(commands.find("search shoes on broken", mine)[0], "search")
         self.assertEqual(commands.find("open college", mine)[1], "https://c.edu")
         self.assertEqual(commands.find("open my notes", mine)[0], "folder")
         self.assertIsNone(commands.find("open bad", mine))
@@ -115,6 +133,11 @@ class Laptop(unittest.TestCase):
         self.laptop.pointer({"dx": -5, "dy": 99999, "wheel": 120})
         self.assertEqual(self.ran, [("run", "keys", "media play"), ("type_text", "hi"), ("click", "right"),
                                     ("hold", True), ("move", -5, 2000), ("scroll", 120)])
+
+    def test_search_uses_the_open_site(self):
+        with mock.patch.object(actions, "status", lambda: {"window": "Home - JioHotstar - Microsoft Edge"}):
+            self.assertEqual(self.laptop.say("search for harry potter"), "Hotstar: harry potter")
+        self.assertEqual(self.ran, [("run", "search site", (commands.SEARCHES["hotstar"], "harry potter"))])
 
     def test_routine_skips_what_it_cannot_do(self):
         self.laptop.routine(self.laptop.mine.routines["a"])

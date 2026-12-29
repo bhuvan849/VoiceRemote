@@ -6,7 +6,7 @@ import threading
 import time
 import webbrowser
 from ctypes import wintypes
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 # Windows' own number for each key.
 KEYS = {
@@ -166,6 +166,15 @@ def cancel_shutdown():
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
+def find_here(words):
+    """Uses the Find box that Ctrl+F opens in browsers and most apps."""
+    press("ctrl+f")
+    time.sleep(0.4)
+    type_text(words)
+    time.sleep(0.1)
+    press("enter")
+
+
 ACTIONS = {
     "ring": lambda _: threading.Thread(target=ring, daemon=True).start(),
     "sleep": lambda _: threading.Timer(1, lambda: ctypes.windll.powrprof.SetSuspendState(0, 0, 0)).start(),
@@ -183,9 +192,8 @@ ACTIONS = {
     "folder": open_folder,
     "app": lambda program: subprocess.Popen([program]),
     "start app": lambda app_id: subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + app_id]),
-    "search google": lambda words: webbrowser.open("https://www.google.com/search?q=" + quote_plus(words)),
-    "search youtube": lambda words: webbrowser.open(
-        "https://www.youtube.com/results?search_query=" + quote_plus(words)),
+    "search site": lambda detail: webbrowser.open(detail[0].replace("{}", quote(detail[1], safe=""))),
+    "find here": find_here,
 }
 
 
